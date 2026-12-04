@@ -527,6 +527,12 @@ async function route(user){
 
 function explainError(e, user){
   var isAdmin = user && user.uid === ADMIN_UID, code = e && e.code || '';
+  if(e && e.message === 'WORKER_AUTH') return "La vérification de sécurité Cloudflare a échoué. Vérifie ta connexion puis réessaie.";
+  if(e && e.message === 'WORKER_UNAUTHORIZED'){
+    if(e.workerStatus === 'pending') return "Ton compte est en attente de validation.";
+    if(e.workerStatus === 'rejected' || e.workerStatus === 'not_approved') return "Ton compte n'est pas autorisé à accéder au site.";
+    return "La vérification de sécurité Cloudflare a refusé l'accès. Réessaie ou contacte l'administrateur.";
+  }
   if(e && e.message === 'NO_CODE') return isAdmin ? "Clé de déchiffrement absente : crée le document appCode/key (champ k) dans Firestore." : "Le site est en cours de mise à jour. Réessaie dans quelques instants.";
   if(e && (e.message === 'BADKEY' || e.message === 'CORRUPT')) return isAdmin ? "La clé appCode/key ne correspond pas à ce fichier index.html." : "Le site est en cours de mise à jour. Réessaie dans quelques instants.";
   if(code === 'permission-denied') return isAdmin ? "Accès refusé par Firestore : vérifie que les règles « musicAccess » et « appCode » sont bien publiées." : "Accès refusé. Réessaie plus tard ou contacte l’administrateur.";
@@ -542,8 +548,27 @@ function b64ToBytes(b64){
   for(var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+async function authorizeWithWorker(user){
+  if(!user || typeof user.getIdToken !== 'function') throw new Error('WORKER_AUTH');
+  var idToken = await user.getIdToken();
+  var response = await fetch('https://rijoul-music-crypto.tului0999-0c2.workers.dev/authorize', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify({ idToken:idToken })
+  });
+  var result;
+  try{ result = await response.json(); }catch(e){ throw new Error('WORKER_AUTH'); }
+  if(!response.ok || !result || result.authorized !== true || result.uid !== user.uid){
+    var err = new Error('WORKER_UNAUTHORIZED');
+    err.workerStatus = result && result.status || 'unknown';
+    throw err;
+  }
+  return true;
+}
+
 async function fetchAppCode(){
-  var ks = await getFresh(codeCol.doc('key'));          // refusé par Firestore si le compte n'est pas approuvé
+  var ks = await getFresh(codeCol.doc('key'));          // ancienne clé AES conservée pour compatibilité
   if(!ks.exists || !(ks.data() || {}).k) throw new Error('NO_CODE');
   await domReady;
   var blob = document.getElementById('rm-blob');
@@ -593,7 +618,8 @@ async function startWelcome(user){
   show('welcome');
   var t0 = Date.now();
   try{
-    var html = await fetchAppCode();
+    await authorizeWithWorker(user); // vérification supplémentaire côté Cloudflare avant de lire le code
+    var html = await fetchAppCode(); // déchiffrement AES historique conservé
     await wait(Math.max(0, WELCOME_MIN_MS - (Date.now() - t0)));
     booted = true;            // à partir d'ici, une déconnexion recharge la page (retour à l'écran de vérification)
     await injectApp(html);
