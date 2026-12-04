@@ -14,9 +14,50 @@ export default {
       return Response.json({
         service: "RIJOUL MUSIC CRYPTO",
         status: "online",
-        version: "1.0.3",
-        postQuantum: "ML-KEM-768-import-test"
+        version: "1.0.4",
+        postQuantum: "ML-KEM-768-secret-test"
       });
+    }
+
+    if (url.pathname === "/pqc-secret-test") {
+      try {
+        if (!env.MLKEM_PRIVATE_KEY) {
+          throw new Error("MLKEM_PRIVATE_KEY secret is missing");
+        }
+
+        const binary = atob(env.MLKEM_PRIVATE_KEY.trim());
+        const privateBytes = Uint8Array.from(
+          binary,
+          character => character.charCodeAt(0)
+        );
+
+        const privateKey = await crypto.subtle.importKey(
+          "pkcs8",
+          privateBytes,
+          "ML-KEM-768",
+          false,
+          ["decapsulateBits"]
+        );
+
+        return Response.json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "success",
+          algorithm: "ML-KEM-768",
+          privateKeySecret: "available",
+          privateKeyImport: "success"
+        });
+      } catch (error) {
+        return Response.json(
+          {
+            service: "RIJOUL MUSIC CRYPTO",
+            status: "error",
+            algorithm: "ML-KEM-768",
+            privateKeySecret: env.MLKEM_PRIVATE_KEY ? "present" : "missing",
+            message: error instanceof Error ? error.message : String(error)
+          },
+          { status: 500 }
+        );
+      }
     }
 
     if (url.pathname === "/pqc-test") {
