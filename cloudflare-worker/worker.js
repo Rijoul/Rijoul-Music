@@ -1,3 +1,4 @@
+// Nouveau déploiement Cloudflare - 04/12/2026
 export default {
   async fetch(request) {
     const url = new URL(request.url);
