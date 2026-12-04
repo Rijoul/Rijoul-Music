@@ -1,4 +1,4 @@
-// Nouveau déploiement Cloudflare - 04/12/2026
+// Test ML-KEM-768 et export des clés - RIJOUL MUSIC
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -14,8 +14,8 @@ export default {
       return Response.json({
         service: "RIJOUL MUSIC CRYPTO",
         status: "online",
-        version: "1.0.1",
-        postQuantum: "test-ready"
+        version: "1.0.2",
+        postQuantum: "ML-KEM-768-export-test"
       });
     }
 
@@ -23,7 +23,7 @@ export default {
       try {
         const keyPair = await crypto.subtle.generateKey(
           "ML-KEM-768",
-          false,
+          true,
           ["encapsulateBits", "decapsulateBits"]
         );
 
@@ -43,11 +43,20 @@ export default {
           ciphertext
         );
 
+        const sharedA = new Uint8Array(sharedKey);
+        const sharedB = new Uint8Array(recoveredKey);
         const matches =
-          new Uint8Array(sharedKey).length === new Uint8Array(recoveredKey).length &&
-          new Uint8Array(sharedKey).every(
-            (byte, index) => byte === new Uint8Array(recoveredKey)[index]
-          );
+          sharedA.length === sharedB.length &&
+          sharedA.every((byte, index) => byte === sharedB[index]);
+
+        const publicKeyBytes = await crypto.subtle.exportKey(
+          "spki",
+          keyPair.publicKey
+        );
+        const privateKeyBytes = await crypto.subtle.exportKey(
+          "pkcs8",
+          keyPair.privateKey
+        );
 
         return Response.json({
           service: "RIJOUL MUSIC CRYPTO",
@@ -55,7 +64,10 @@ export default {
           algorithm: "ML-KEM-768",
           supported: true,
           sharedSecretsMatch: matches,
-          publicKeyGenerated: true,
+          publicKeyExport: "success",
+          privateKeyExport: "success",
+          publicKeyLength: publicKeyBytes.byteLength,
+          privateKeyLength: privateKeyBytes.byteLength,
           ciphertextLength: new Uint8Array(ciphertext).length
         });
       } catch (error) {
