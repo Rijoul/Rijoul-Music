@@ -1,6 +1,6 @@
 // Test ML-KEM-768 : export et reimport des clés - RIJOUL MUSIC
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (request.method !== "GET") {
