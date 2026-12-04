@@ -1,4 +1,4 @@
-// Test ML-KEM-768 et export des clés - RIJOUL MUSIC
+// Test ML-KEM-768 : export et reimport des clés - RIJOUL MUSIC
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -14,32 +14,52 @@ export default {
       return Response.json({
         service: "RIJOUL MUSIC CRYPTO",
         status: "online",
-        version: "1.0.2",
-        postQuantum: "ML-KEM-768-export-test"
+        version: "1.0.3",
+        postQuantum: "ML-KEM-768-import-test"
       });
     }
 
     if (url.pathname === "/pqc-test") {
       try {
-        const keyPair = await crypto.subtle.generateKey(
+        const originalPair = await crypto.subtle.generateKey(
           "ML-KEM-768",
           true,
           ["encapsulateBits", "decapsulateBits"]
         );
 
-        if (!("publicKey" in keyPair) || !("privateKey" in keyPair)) {
-          throw new Error("ML-KEM key pair was not created");
-        }
+        const publicBytes = await crypto.subtle.exportKey(
+          "spki",
+          originalPair.publicKey
+        );
+        const privateBytes = await crypto.subtle.exportKey(
+          "pkcs8",
+          originalPair.privateKey
+        );
+
+        const importedPublic = await crypto.subtle.importKey(
+          "spki",
+          publicBytes,
+          "ML-KEM-768",
+          true,
+          ["encapsulateBits"]
+        );
+        const importedPrivate = await crypto.subtle.importKey(
+          "pkcs8",
+          privateBytes,
+          "ML-KEM-768",
+          true,
+          ["decapsulateBits"]
+        );
 
         const { sharedKey, ciphertext } =
           await crypto.subtle.encapsulateBits(
             "ML-KEM-768",
-            keyPair.publicKey
+            importedPublic
           );
 
         const recoveredKey = await crypto.subtle.decapsulateBits(
           "ML-KEM-768",
-          keyPair.privateKey,
+          importedPrivate,
           ciphertext
         );
 
@@ -49,25 +69,18 @@ export default {
           sharedA.length === sharedB.length &&
           sharedA.every((byte, index) => byte === sharedB[index]);
 
-        const publicKeyBytes = await crypto.subtle.exportKey(
-          "spki",
-          keyPair.publicKey
-        );
-        const privateKeyBytes = await crypto.subtle.exportKey(
-          "pkcs8",
-          keyPair.privateKey
-        );
-
         return Response.json({
           service: "RIJOUL MUSIC CRYPTO",
           status: matches ? "success" : "failed",
           algorithm: "ML-KEM-768",
           supported: true,
-          sharedSecretsMatch: matches,
           publicKeyExport: "success",
           privateKeyExport: "success",
-          publicKeyLength: publicKeyBytes.byteLength,
-          privateKeyLength: privateKeyBytes.byteLength,
+          publicKeyImport: "success",
+          privateKeyImport: "success",
+          sharedSecretsMatchAfterImport: matches,
+          publicKeyLength: publicBytes.byteLength,
+          privateKeyLength: privateBytes.byteLength,
           ciphertextLength: new Uint8Array(ciphertext).length
         });
       } catch (error) {
