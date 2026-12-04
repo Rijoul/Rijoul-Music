@@ -157,6 +157,58 @@ export default {
       }
     }
 
+    if (url.pathname === "/pqc-key-match-test") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, origin);
+      try {
+        if (!env.MLKEM_PUBLIC_KEY) throw new Error("MLKEM_PUBLIC_KEY text variable is missing");
+        if (!env.MLKEM_PRIVATE_KEY) throw new Error("MLKEM_PRIVATE_KEY secret is missing");
+
+        const decodeBase64 = (value) => {
+          const binary = atob(value.trim());
+          return Uint8Array.from(binary, character => character.charCodeAt(0));
+        };
+
+        const publicBytes = decodeBase64(env.MLKEM_PUBLIC_KEY);
+        const privateBytes = decodeBase64(env.MLKEM_PRIVATE_KEY);
+
+        const publicKey = await crypto.subtle.importKey(
+          "spki", publicBytes, "ML-KEM-768", false, ["encapsulateBits"]
+        );
+        const privateKey = await crypto.subtle.importKey(
+          "pkcs8", privateBytes, "ML-KEM-768", false, ["decapsulateBits"]
+        );
+
+        const encapsulated = await crypto.subtle.encapsulateBits("ML-KEM-768", publicKey);
+        const recovered = await crypto.subtle.decapsulateBits(
+          "ML-KEM-768", privateKey, encapsulated.ciphertext
+        );
+
+        const a = new Uint8Array(encapsulated.sharedKey);
+        const b = new Uint8Array(recovered);
+        const matches = a.length === b.length &&
+          a.every((value, index) => value === b[index]);
+
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: matches ? "success" : "key_mismatch",
+          algorithm: "ML-KEM-768",
+          publicKeyImport: "success",
+          privateKeyImport: "success",
+          keyPairMatches: matches,
+          publicKeyLength: publicBytes.byteLength,
+          privateKeyLength: privateBytes.byteLength,
+          ciphertextLength: new Uint8Array(encapsulated.ciphertext).length
+        }, matches ? 200 : 409, origin);
+      } catch (error) {
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "error",
+          algorithm: "ML-KEM-768",
+          message: error instanceof Error ? error.message : String(error)
+        }, 500, origin);
+      }
+    }
+
     if (url.pathname === "/pqc-test") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, origin);
       try {
