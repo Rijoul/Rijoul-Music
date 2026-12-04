@@ -85,7 +85,7 @@ export default {
       return json({
         service: "RIJOUL MUSIC CRYPTO",
         status: "online",
-        version: "1.1.0",
+        version: "1.2.0",
         postQuantum: "ML-KEM-768",
         authentication: "Firebase verification endpoint ready"
       }, 200, origin);
@@ -204,6 +204,81 @@ export default {
           service: "RIJOUL MUSIC CRYPTO",
           status: "error",
           algorithm: "ML-KEM-768",
+          message: error instanceof Error ? error.message : String(error)
+        }, 500, origin);
+      }
+    }
+
+
+    if (url.pathname === "/pqc-envelope-test") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, origin);
+      try {
+        if (!env.MLKEM_PUBLIC_KEY) throw new Error("MLKEM_PUBLIC_KEY text variable is missing");
+        if (!env.MLKEM_PRIVATE_KEY) throw new Error("MLKEM_PRIVATE_KEY secret is missing");
+
+        const decodeBase64 = (value) => {
+          const binary = atob(value.trim());
+          return Uint8Array.from(binary, character => character.charCodeAt(0));
+        };
+
+        const publicBytes = decodeBase64(env.MLKEM_PUBLIC_KEY);
+        const privateBytes = decodeBase64(env.MLKEM_PRIVATE_KEY);
+        const publicKey = await crypto.subtle.importKey("spki", publicBytes, "ML-KEM-768", false, ["encapsulateBits"]);
+        const privateKey = await crypto.subtle.importKey("pkcs8", privateBytes, "ML-KEM-768", false, ["decapsulateBits"]);
+
+        const encapsulated = await crypto.subtle.encapsulateBits("ML-KEM-768", publicKey);
+        const sharedSecret = new Uint8Array(encapsulated.sharedKey);
+        const recoveredSecret = new Uint8Array(await crypto.subtle.decapsulateBits(
+          "ML-KEM-768", privateKey, encapsulated.ciphertext
+        ));
+
+        const secretMatches = sharedSecret.length === recoveredSecret.length &&
+          sharedSecret.every((value, index) => value === recoveredSecret[index]);
+        if (!secretMatches) throw new Error("ML-KEM shared secrets do not match");
+
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const nonce = crypto.getRandomValues(new Uint8Array(12));
+        const hkdfKey = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"]);
+        const aesKey = await crypto.subtle.deriveKey(
+          {
+            name: "HKDF",
+            hash: "SHA-256",
+            salt,
+            info: new TextEncoder().encode("RIJOUL-MUSIC-MLKEM768-AESGCM-v1")
+          },
+          hkdfKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+
+        const sample = new TextEncoder().encode("RIJOUL MUSIC - test de chiffrement postquantique");
+        const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, sample);
+        const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, aesKey, encrypted);
+        const recoveredText = new TextDecoder().decode(decrypted);
+        if (recoveredText !== new TextDecoder().decode(sample)) {
+          throw new Error("AES-GCM round-trip failed");
+        }
+
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "success",
+          version: "1.2.0",
+          algorithm: "ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM",
+          keyPairMatches: true,
+          encryption: "success",
+          decryption: "success",
+          roundTrip: true,
+          kemCiphertextLength: new Uint8Array(encapsulated.ciphertext).length,
+          saltLength: salt.length,
+          nonceLength: nonce.length,
+          encryptedLength: new Uint8Array(encrypted).length
+        }, 200, origin);
+      } catch (error) {
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "error",
+          algorithm: "ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM",
           message: error instanceof Error ? error.message : String(error)
         }, 500, origin);
       }
