@@ -567,18 +567,36 @@ async function authorizeWithWorker(user){
   return true;
 }
 
-async function fetchAppCode(){
-  var ks = await getFresh(codeCol.doc('key'));          // ancienne clé AES conservée pour compatibilité
-  if(!ks.exists || !(ks.data() || {}).k) throw new Error('NO_CODE');
-  await domReady;
-  var blob = document.getElementById('rm-blob');
-  if(!blob) throw new Error('CORRUPT');
-  var raw = b64ToBytes(blob.textContent);
-  try{
-    var key = await crypto.subtle.importKey('raw', b64ToBytes(ks.data().k), 'AES-GCM', false, ['decrypt']);
-    var plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12));
-    return new TextDecoder().decode(plain);
-  }catch(e){ throw new Error('BADKEY'); }
+async function fetchAppCode(user){
+  if(!user || typeof user.getIdToken !== 'function'){
+    throw new Error('WORKER_AUTH');
+  }
+
+  var idToken = await user.getIdToken();
+
+  var response = await fetch(
+    'https://rijoul-music-crypto.tului0999-0c2.workers.dev/app-code',
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + idToken
+      },
+      cache: 'no-store'
+    }
+  );
+
+  var html = await response.text();
+
+  if(!response.ok){
+    throw new Error('APP_CODE_ERROR');
+  }
+
+  if(!html.trim().startsWith('<!DOCTYPE html>') ||
+     !html.includes('</html>')){
+    throw new Error('CORRUPT');
+  }
+
+  return html;
 }
 
 // Installe le site : styles, structure, puis scripts dans l'ordre d'origine.
@@ -619,7 +637,7 @@ async function startWelcome(user){
   var t0 = Date.now();
   try{
     await authorizeWithWorker(user); // vérification supplémentaire côté Cloudflare avant de lire le code
-    var html = await fetchAppCode(); // déchiffrement AES historique conservé
+    var html = await fetchAppCode(user); // déchiffrement AES historique conservé
     await wait(Math.max(0, WELCOME_MIN_MS - (Date.now() - t0)));
     booted = true;            // à partir d'ici, une déconnexion recharge la page (retour à l'écran de vérification)
     await injectApp(html);
