@@ -274,6 +274,41 @@ async function decryptApplication(env) {
 }
 
 
+function encodeBase64Url(value) {
+  const base64 = encodeBase64(value);
+  return base64.split('+').join('-').split('/').join('_').replace(/=+$/, '');
+}
+
+async function createOfflineTicket(env, uid) {
+  if (!env.MLDSA_PRIVATE_KEY) {
+    throw new Error('MLDSA_PRIVATE_KEY_MISSING');
+  }
+
+  const privateBytes = decodeBase64(env.MLDSA_PRIVATE_KEY.trim());
+  const privateKey = await crypto.subtle.importKey(
+    'pkcs8', privateBytes, 'ML-DSA-65', false, ['sign']
+  );
+
+  const now = Date.now();
+  const payload = {
+    version: 1,
+    algorithm: 'ML-DSA-65',
+    service: 'RIJOUL MUSIC',
+    uid,
+    issuedAt: now,
+    expiresAt: now + 7 * 24 * 60 * 60 * 1000
+  };
+
+  const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const signature = await crypto.subtle.sign('ML-DSA-65', privateKey, payloadBytes);
+
+  return {
+    payload: encodeBase64Url(payloadBytes),
+    signature: encodeBase64(signature),
+    algorithm: 'ML-DSA-65'
+  };
+}
+
 async function testMlDsaSecret(env) {
   if (!env.MLDSA_PRIVATE_KEY) {
     throw new Error("MLDSA_PRIVATE_KEY_MISSING");
@@ -429,6 +464,24 @@ export default {
           status: "error",
           message: error instanceof Error ? error.message : String(error)
         }, 500, origin);
+      }
+    }
+
+    // Issue a signed seven-day offline authorization ticket.
+    if (url.pathname === '/offline-ticket') {
+      if (request.method !== 'POST') {
+        return json({ error: 'Method not allowed' }, 405, origin);
+      }
+
+      try {
+        const authorization = await authorizeRequest(request, origin);
+        if (authorization.error) return authorization.error;
+
+        const ticket = await createOfflineTicket(env, authorization.account.localId);
+        return json({ authorized: true, status: 'approved', ticket }, 200, origin);
+      } catch (error) {
+        console.error('OFFLINE_TICKET_ERROR:', error instanceof Error ? error.message : String(error));
+        return json({ authorized: false, status: 'offline_ticket_error' }, 500, origin);
       }
     }
 
