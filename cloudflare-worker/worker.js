@@ -12,7 +12,9 @@ const AUTHORIZED_UIDS = [
   "hDdNAEiPHZMKyNTFuoQxtpytSKg1",
   "iVnOG54PqCarLNTsVsP2ezQ728Z2",
   "txL6wMjSjvgzmj5EnmBqHW2bPe53",
-  "qjyyTAFGfEhkVcg0YsNw2i0hEvh2"
+  "qjyyTAFGfEhkVcg0YsNw2i0hEvh2",
+  "z61L5xCAc5ZxsTVfl82Lr0HnY1P2",
+  "i2cS1WDcObbDXJ02sCLkX2gugut2"
 ];
 
 const ENCRYPTED_FILE_URL =
