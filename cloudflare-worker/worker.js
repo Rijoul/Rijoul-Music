@@ -7,6 +7,14 @@ const FIREBASE_API_KEY = "AIzaSyCkiMirg--YtJMCENWm6Ba4qBn7XY55qrQ";
 const FIREBASE_PROJECT_ID = "onyx-chat-by-rijoul";
 const ADMIN_UID = "K4DFzCs0MVccolAVciX1ViPUBk83";
 
+const AUTHORIZED_UIDS = [
+  "16HxZXSHQGTcvv7CjI11QuB9sQO2",
+  "hDdNAEiPHZMKyNTFuoQxtpytSKg1",
+  "iVnOG54PqCarLNTsVsP2ezQ728Z2",
+  "txL6wMjSjvgzmj5EnmBqHW2bPe53",
+  "qjyyTAFGfEhkVcg0YsNw2i0hEvh2"
+];
+
 const ENCRYPTED_FILE_URL =
   "https://raw.githubusercontent.com/Rijoul/Rijoul-Music/main/app-code.enc.json";
 
@@ -87,6 +95,8 @@ async function verifyFirebaseToken(idToken) {
 
 async function checkApproval(uid, idToken) {
   if (uid === ADMIN_UID) return "approved";
+
+  if (AUTHORIZED_UIDS.includes(uid)) return "approved";
 
   const documentUrl =
     "https://firestore.googleapis.com/v1/projects/" +
