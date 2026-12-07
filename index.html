@@ -513,6 +513,7 @@ async function route(user){
   var my = ++routeSeq;
   stopWatch();
   if(!user){ show('auth'); return; }
+  if(navigator.onLine === false){ startWelcome(user); return; }
   show('check');
   var st;
   try{ st = await resolveStatus(user); }
@@ -599,6 +600,131 @@ async function fetchAppCode(user){
   return html;
 }
 
+
+/* =========================================================
+   CACHE HORS CONNEXION : ticket ML-DSA-65 + application AES-GCM
+   ========================================================= */
+var OFFLINE_PUBLIC_KEY_B64 = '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';
+var OFFLINE_DB_NAME = 'rijoul-music-offline-v1';
+var OFFLINE_DB_STORE = 'cache';
+var OFFLINE_VERIFY_KEY_PROMISE = null;
+
+function openOfflineDb(){
+  return new Promise(function(resolve,reject){
+    if(!('indexedDB' in window)){ reject(new Error('INDEXEDDB_UNAVAILABLE')); return; }
+    var req = indexedDB.open(OFFLINE_DB_NAME, 1);
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if(!db.objectStoreNames.contains(OFFLINE_DB_STORE)) db.createObjectStore(OFFLINE_DB_STORE);
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error || new Error('INDEXEDDB_ERROR')); };
+  });
+}
+async function offlineDbGet(){
+  var db = await openOfflineDb();
+  return new Promise(function(resolve,reject){
+    var tx = db.transaction(OFFLINE_DB_STORE,'readonly');
+    var req = tx.objectStore(OFFLINE_DB_STORE).get('app');
+    req.onsuccess = function(){ resolve(req.result || null); };
+    req.onerror = function(){ reject(req.error || new Error('INDEXEDDB_READ_ERROR')); };
+    tx.oncomplete = function(){ db.close(); };
+    tx.onerror = function(){ db.close(); reject(tx.error || new Error('INDEXEDDB_READ_ERROR')); };
+  });
+}
+async function offlineDbPut(value){
+  var db = await openOfflineDb();
+  return new Promise(function(resolve,reject){
+    var tx = db.transaction(OFFLINE_DB_STORE,'readwrite');
+    tx.objectStore(OFFLINE_DB_STORE).put(value,'app');
+    tx.oncomplete = function(){ db.close(); resolve(true); };
+    tx.onerror = function(){ db.close(); reject(tx.error || new Error('INDEXEDDB_WRITE_ERROR')); };
+    tx.onabort = function(){ db.close(); reject(tx.error || new Error('INDEXEDDB_WRITE_ERROR')); };
+  });
+}
+function decodeBase64Url(value){
+  var b64 = value.replace(/-/g,'+').replace(/_/g,'/');
+  while(b64.length % 4) b64 += '=';
+  return b64ToBytes(b64);
+}
+async function getOfflineVerifyKey(){
+  if(!globalThis.SubtleCrypto || (globalThis.SubtleCrypto.supports && !globalThis.SubtleCrypto.supports('verify','ML-DSA-65'))){
+    throw new Error('MLDSA_NOT_SUPPORTED');
+  }
+  if(!OFFLINE_VERIFY_KEY_PROMISE){
+    OFFLINE_VERIFY_KEY_PROMISE = (async function(){
+      var raw = b64ToBytes(OFFLINE_PUBLIC_KEY_B64);
+      if(raw.length !== 1952) throw new Error('MLDSA_PUBLIC_KEY_INVALID');
+      return crypto.subtle.importKey('raw-public', raw, 'ML-DSA-65', false, ['verify']);
+    })();
+  }
+  return OFFLINE_VERIFY_KEY_PROMISE;
+}
+async function verifyOfflineTicket(ticket, expectedUid){
+  if(!ticket || ticket.algorithm !== 'ML-DSA-65' || !ticket.payload || !ticket.signature){
+    throw new Error('OFFLINE_TICKET_INVALID');
+  }
+  var payloadBytes = decodeBase64Url(ticket.payload);
+  var signatureBytes = b64ToBytes(ticket.signature);
+  if(signatureBytes.length !== 3309) throw new Error('OFFLINE_SIGNATURE_INVALID');
+  var publicKey = await getOfflineVerifyKey();
+  var valid = await crypto.subtle.verify('ML-DSA-65', publicKey, signatureBytes, payloadBytes);
+  if(!valid) throw new Error('OFFLINE_SIGNATURE_INVALID');
+  var payload = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(payloadBytes));
+  var now = Date.now();
+  var sevenDays = 7 * 24 * 60 * 60 * 1000;
+  if(payload.version !== 1 || payload.algorithm !== 'ML-DSA-65' ||
+     payload.service !== 'RIJOUL MUSIC' || payload.uid !== expectedUid ||
+     !Number.isFinite(payload.issuedAt) || !Number.isFinite(payload.expiresAt) ||
+     payload.issuedAt > now + 5 * 60 * 1000 ||
+     payload.expiresAt <= now ||
+     payload.expiresAt <= payload.issuedAt ||
+     payload.expiresAt - payload.issuedAt > sevenDays + 60 * 1000){
+    throw new Error('OFFLINE_TICKET_EXPIRED_OR_INVALID');
+  }
+  return payload;
+}
+async function requestOfflineTicket(user){
+  var idToken = await user.getIdToken();
+  var response = await fetch('https://rijoul-music-crypto.tului0999-0c2.workers.dev/offline-ticket',{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+idToken},
+    cache:'no-store'
+  });
+  var result;
+  try{ result = await response.json(); }catch(e){ throw new Error('OFFLINE_TICKET_REQUEST_FAILED'); }
+  if(!response.ok || !result || result.authorized !== true || !result.ticket){
+    throw new Error('OFFLINE_TICKET_REQUEST_FAILED');
+  }
+  await verifyOfflineTicket(result.ticket,user.uid);
+  return result.ticket;
+}
+async function saveOfflineCopy(html,user,ticket){
+  await verifyOfflineTicket(ticket,user.uid);
+  var key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var plain = new TextEncoder().encode(html);
+  var encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,plain);
+  await offlineDbPut({uid:user.uid,ticket:ticket,key:key,iv:Array.from(iv),ciphertext:Array.from(new Uint8Array(encrypted)),savedAt:Date.now()});
+}
+async function loadOfflineCopy(user){
+  var record = await offlineDbGet();
+  if(!record || record.uid !== user.uid || !record.ticket || !record.key || !record.iv || !record.ciphertext){
+    throw new Error('OFFLINE_COPY_NOT_FOUND');
+  }
+  await verifyOfflineTicket(record.ticket,user.uid);
+  var decrypted = await crypto.subtle.decrypt(
+    {name:'AES-GCM',iv:new Uint8Array(record.iv)},
+    record.key,
+    new Uint8Array(record.ciphertext)
+  );
+  var html = new TextDecoder('utf-8',{fatal:true}).decode(decrypted);
+  if(!html.trim().startsWith('<!DOCTYPE html>') || !html.includes('</html>')){
+    throw new Error('OFFLINE_COPY_CORRUPT');
+  }
+  return html;
+}
+
 // Installe le site : styles, structure, puis scripts dans l'ordre d'origine.
 async function injectApp(html){
   var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -636,21 +762,39 @@ async function startWelcome(user){
   show('welcome');
   var t0 = Date.now();
   try{
-    await authorizeWithWorker(user); // vérification supplémentaire côté Cloudflare avant de lire le code
-    var html = await fetchAppCode(user); // déchiffrement AES historique conservé
+    var html;
+    if(navigator.onLine === false){
+      html = await loadOfflineCopy(user);
+    }else{
+      await authorizeWithWorker(user);
+      html = await fetchAppCode(user);
+      // Le ticket et le cache sont facultatifs pour le démarrage en ligne :
+      // un problème de stockage ne bloque jamais l'accès en ligne.
+      try{
+        var ticket = await requestOfflineTicket(user);
+        await saveOfflineCopy(html,user,ticket);
+        console.info('Copie hors connexion sécurisée mise à jour.');
+      }catch(cacheError){
+        console.warn('Copie hors connexion non actualisée :',cacheError);
+      }
+    }
     await wait(Math.max(0, WELCOME_MIN_MS - (Date.now() - t0)));
-    booted = true;            // à partir d'ici, une déconnexion recharge la page (retour à l'écran de vérification)
+    booted = true;
     await injectApp(html);
     var bl = $('rm-blob'); if(bl && bl.parentNode) bl.parentNode.removeChild(bl);
     await Promise.race([ (document.fonts && document.fonts.ready) || Promise.resolve(), wait(2500) ]);
     await new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); });
     hideGate();
-    startPresence(user);
+    if(navigator.onLine !== false) startPresence(user);
   }catch(e){
     console.error(e);
-    if(booted){ location.reload(); return; }   // échec en cours d'installation : on repart d'une page propre
+    if(booted){ location.reload(); return; }
     booting = false;
-    show('error', explainError(e, user));
+    if(navigator.onLine === false){
+      show('error', "Impossible de démarrer hors connexion : la copie locale est absente, invalide ou son ticket de 7 jours a expiré. Reconnecte-toi à Internet pour actualiser l'autorisation.");
+    }else{
+      show('error', explainError(e, user));
+    }
   }
 }
 
