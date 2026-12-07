@@ -273,6 +273,40 @@ async function decryptApplication(env) {
   return html;
 }
 
+
+async function testMlDsaSecret(env) {
+  if (!env.MLDSA_PRIVATE_KEY) {
+    throw new Error("MLDSA_PRIVATE_KEY_MISSING");
+  }
+
+  const privateBytes = decodeBase64(env.MLDSA_PRIVATE_KEY.trim());
+
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    privateBytes,
+    "ML-DSA-65",
+    false,
+    ["sign"]
+  );
+
+  const message = new TextEncoder().encode(
+    "RIJOUL MUSIC - ML-DSA-65 secret test"
+  );
+
+  const signature = await crypto.subtle.sign(
+    "ML-DSA-65",
+    privateKey,
+    message
+  );
+
+  return {
+    algorithm: "ML-DSA-65",
+    privateKeyImport: "success",
+    signing: "success",
+    signatureLength: signature.byteLength
+  };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -360,6 +394,39 @@ export default {
         return json({
           authorized: false,
           status: "verification_error",
+          message: error instanceof Error ? error.message : String(error)
+        }, 500, origin);
+      }
+    }
+
+    // Test: ML-DSA-65 private signing key availability.
+    if (url.pathname === "/mldsa-secret-test") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405, origin);
+      }
+
+      if (origin !== ALLOWED_ORIGIN) {
+        return json({ error: "Origin not allowed" }, 403, origin);
+      }
+
+      try {
+        const result = await testMlDsaSecret(env);
+
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "success",
+          ...result
+        }, 200, origin);
+
+      } catch (error) {
+        console.error(
+          "MLDSA_SECRET_TEST_ERROR:",
+          error instanceof Error ? error.message : String(error)
+        );
+
+        return json({
+          service: "RIJOUL MUSIC CRYPTO",
+          status: "error",
           message: error instanceof Error ? error.message : String(error)
         }, 500, origin);
       }
