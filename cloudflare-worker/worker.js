@@ -13,6 +13,7 @@ const AUTHORIZED_UIDS = [
   "iVnOG54PqCarLNTsVsP2ezQ728Z2",
   "txL6wMjSjvgzmj5EnmBqHW2bPe53",
   "qjyyTAFGfEhkVcg0YsNw2i0hEvh2",
+  "rW8d3wazkfMSYoaspF6CUE3T0tr2",
   "z61L5xCAc5ZxsTVfl82Lr0HnY1P2",
   "i2cS1WDcObbDXJ02sCLkX2gugut2"
 ];
